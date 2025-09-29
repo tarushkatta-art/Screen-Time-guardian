@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Screen Time Guardian</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+h1 { text-align: center; }
+#overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.95); color: white; font-size: 2rem;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  z-index: 9999; display: none;
+}
+button { padding: 8px 16px; font-size: 1rem; margin: 5px; cursor: pointer; }
+ul { list-style: none; padding-left: 0; }
+.news-item { margin-bottom: 8px; }
+a { color: #1a73e8; text-decoration: none; }
+input { padding: 4px; margin-right: 5px; }
+</style>
+</head>
+<body>
+
+<h1>🛡️ Ultimate Screen Time Guardian</h1>
+
+<p>⏳ Time spent: <span id="time">0</span> seconds</p>
+<label>Set Limit (minutes): <input type="number" id="limitInput" min="1" value="1"></label>
+<button onclick="setLimit()">Set Limit</button>
+<p id="status">Limit: 1 minute(s)</p>
+
+<h2>Blocked Websites</h2>
+<input type="text" id="blockInput" placeholder="example.com">
+<button onclick="addBlock()">Add</button>
+<ul id="blockedList"></ul>
+
+<h2>Latest News</h2>
+<div id="news">Loading news...</div>
+
+<div id="overlay">
+<p>⏳ Time's up! Please take a break.</p>
+<button onclick="resetTimer()">Reset Timer</button>
+</div>
+
+<script>
+// Persistent storage
+let blockedSites = JSON.parse(localStorage.getItem('blockedSites') || '[]');
+let timeLimitMinutes = parseInt(localStorage.getItem('timeLimit')) || 1;
+document.getElementById('limitInput').value = timeLimitMinutes;
+
+// Screen Time Tracker
+let seconds = 0;
+let limit = timeLimitMinutes * 60;
+let timer = setInterval(trackTime, 1000);
+
+function trackTime(){
+    seconds++;
+    document.getElementById("time").textContent = seconds;
+    if(seconds >= limit){
+        document.getElementById("overlay").style.display = 'flex';
+        clearInterval(timer);
+    }
+}
+
+function setLimit() {
+    let minutes = parseInt(document.getElementById("limitInput").value) || 1;
+    timeLimitMinutes = minutes;
+    localStorage.setItem('timeLimit', timeLimitMinutes);
+    limit = minutes * 60;
+    seconds = 0;
+    document.getElementById("time").textContent = 0;
+    document.getElementById("status").textContent = `Limit: ${minutes} minute(s)`;
+    document.getElementById("overlay").style.display = 'none';
+    clearInterval(timer);
+    timer = setInterval(trackTime, 1000);
+}
+
+function resetTimer() {
+    seconds = 0;
+    document.getElementById("time").textContent = 0;
+    document.getElementById("overlay").style.display = 'none';
+    clearInterval(timer);
+    timer = setInterval(trackTime, 1000);
+}
+
+// Blocklist Management
+function addBlock() {
+    let site = document.getElementById("blockInput").value.trim();
+    if(site && !blockedSites.includes(site)) {
+        blockedSites.push(site);
+        localStorage.setItem('blockedSites', JSON.stringify(blockedSites));
+        document.getElementById("blockInput").value = "";
+        loadBlocked();
+    }
+}
+
+function removeBlock(site){
+    blockedSites = blockedSites.filter(s => s !== site);
+    localStorage.setItem('blockedSites', JSON.stringify(blockedSites));
+    loadBlocked();
+}
+
+function loadBlocked() {
+    let ul = document.getElementById("blockedList");
+    ul.innerHTML = "";
+    blockedSites.forEach(site => {
+        const li = document.createElement("li");
+        li.innerHTML = `${site} <button onclick="removeBlock('${site}')">Remove</button>`;
+        ul.appendChild(li);
+    });
+}
+loadBlocked();
+
+// Safe Browsing
+function checkBlocked(url){
+    return blockedSites.some(site => url.includes(site));
+}
+document.addEventListener('click', function(e){
+    if(e.target.tagName === 'A'){
+        if(checkBlocked(e.target.href)){
+            e.preventDefault();
+            alert('⚠️ This site is blocked!');
+        }
+    }
+});
+
+// Load News
+const RSS_URL = "https://api.rss2json.com/v1/api.json?rss_url=https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml";
+async function loadNews(){
+    try{
+        const res = await fetch(RSS_URL);
+        const data = await res.json();
+        const newsDiv = document.getElementById("news");
+        newsDiv.innerHTML = '';
+        data.items.slice(0,5).forEach(item=>{
+            const a = document.createElement('a');
+            a.href = item.link;
+            a.target = '_blank';
+            a.textContent = item.title;
+            const div = document.createElement('div');
+            div.appendChild(a);
+            div.className = 'news-item';
+            newsDiv.appendChild(div);
+        });
+    } catch(e){
+        document.getElementById("news").textContent = "Failed to load news.";
+    }
+}
+loadNews();
+</script>
+
+</body>
+</html>
